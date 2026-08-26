@@ -111,11 +111,11 @@ class ApiHandler(var ctx:Context) {
 
     client.newCall(request).enqueue(object : Callback {
       override fun onFailure(call: Call, e: IOException) {
-        Log.d(tag, "FAILURE TO CONNECT")
-        e.printStackTrace()
+        Log.e(tag, "makeRequest: Failed to connect to \"${request.url}\"", e)
+        AbsLogger.error(tag, "makeRequest: Failed to connect to \"${request.url}\" (error: ${e.message})")
 
         val jsobj = JSObject()
-        jsobj.put("error", "Failed to connect")
+        jsobj.put("error", "Failed to connect: ${e.message ?: e.javaClass.simpleName}")
         cb(jsobj)
       }
 
