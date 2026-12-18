@@ -146,6 +146,8 @@
         </div>
 
         <!-- tables -->
+        <widgets-plugin-panels :library-item-id="serverLibraryItemId" />
+
         <tables-podcast-episodes-table v-if="isPodcast" :library-item="libraryItem" :local-library-item-id="localLibraryItemId" :episodes="episodes" :local-episodes="localLibraryItemEpisodes" :is-local="isLocal" />
 
         <tables-chapters-table v-if="numChapters" :library-item="libraryItem" @playAtTimestamp="playAtTimestamp" />

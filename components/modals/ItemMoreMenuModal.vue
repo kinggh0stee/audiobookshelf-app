@@ -3,6 +3,7 @@
     <modals-dialog v-model="show" :items="moreMenuItems" @action="moreMenuAction" />
     <modals-item-details-modal v-model="showDetailsModal" :library-item="libraryItem" />
     <modals-dialog v-model="showSendEbookDevicesModal" :title="$strings.LabelSelectADevice" :items="ereaderDeviceItems" @action="sendEbookToDeviceAction" />
+    <modals-plugin-action-modal v-model="showPluginActionModal" :extension="selectedPluginAction" :entity-id="pluginEntityId" />
   </div>
 </template>
 
@@ -35,7 +36,9 @@ export default {
   data() {
     return {
       showDetailsModal: false,
-      showSendEbookDevicesModal: false
+      showSendEbookDevicesModal: false,
+      showPluginActionModal: false,
+      selectedPluginAction: null
     }
   },
   computed: {
@@ -135,6 +138,15 @@ export default {
         }
       }
 
+      // Actions that plugins on the server add
+      this.pluginActions.forEach((extension, index) => {
+        items.push({
+          text: extension.label,
+          value: `plugin:${index}`,
+          icon: 'extension'
+        })
+      })
+
       if (this.isConnectedToServer) {
         items.push({
           text: this.$strings.ButtonGoToWebClient,
@@ -161,6 +173,15 @@ export default {
           value: d.name
         }
       })
+    },
+    /** Library item id, or episode id for episode actions, on the server */
+    pluginEntityId() {
+      return this.episode ? this.serverEpisodeId : this.serverLibraryItemId
+    },
+    /** @returns {import('@/utils/pluginAppClient').AppExtension[]} */
+    pluginActions() {
+      if (!this.serverLibraryItemId || !this.pluginEntityId) return []
+      return this.$serverPlugins.getExtensions(this.episode ? 'episode.actions' : 'item.detail.actions')
     },
     isConnectedToServer() {
       if (!this.isLocal) return true
@@ -295,6 +316,41 @@ export default {
         this.showSendEbookDevicesModal = true
       } else if (action === 'openWebClient') {
         this.$store.dispatch('user/openWebClient', `/item/${this.serverLibraryItemId}`)
+      } else if (action.startsWith('plugin:')) {
+        const extension = this.pluginActions[Number(action.slice('plugin:'.length))]
+        if (extension) this.pluginActionClick(extension)
+      }
+    },
+    async pluginActionClick(extension) {
+      if (!extension.canRunInApp) {
+        // The prompt has fields the app cannot show: the web client can
+        const { value } = await Dialog.confirm({
+          title: extension.label,
+          message: this.$strings.MessagePluginActionNeedsWebClient
+        })
+        if (value) this.$store.dispatch('user/openWebClient', `/item/${this.serverLibraryItemId}`)
+        return
+      }
+      if (extension.prompt?.formFields?.length) {
+        this.selectedPluginAction = extension
+        this.showPluginActionModal = true
+        return
+      }
+      if (extension.prompt) {
+        const { value } = await Dialog.confirm({
+          title: extension.label,
+          message: extension.prompt.message || this.$strings.HeaderConfirm
+        })
+        if (!value) return
+      }
+      this.$emit('update:processing', true)
+      try {
+        const { message } = await this.$serverPlugins.client.runAction(extension, this.pluginEntityId)
+        this.$toast.success(message || this.$strings.ToastPluginActionSuccess)
+      } catch (error) {
+        this.$toast.error(error?.message || this.$strings.ToastPluginActionFailed)
+      } finally {
+        this.$emit('update:processing', false)
       }
     },
     async toggleFinished() {

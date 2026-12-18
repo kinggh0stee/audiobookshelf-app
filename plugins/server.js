@@ -56,6 +56,7 @@ class ServerSocket extends EventEmitter {
     this.socket.on('user_updated', this.onUserUpdated.bind(this))
     this.socket.on('user_item_progress_updated', this.onUserItemProgressUpdated.bind(this))
     this.socket.on('playlist_added', this.onPlaylistAdded.bind(this))
+    this.socket.on('plugins_updated', this.onPluginsUpdated.bind(this))
     this.socket.io.on('reconnect_attempt', this.onReconnectAttempt.bind(this))
     this.socket.io.on('reconnect_error', this.onReconnectError.bind(this))
     this.socket.io.on('reconnect_failed', this.onReconnectFailed.bind(this))
@@ -107,6 +108,11 @@ class ServerSocket extends EventEmitter {
     console.log('[SOCKET] Initial socket data received', data)
     this.emit('initialized', true)
     this.isAuthenticated = true
+  }
+
+  onPluginsUpdated() {
+    // Server plugins started, stopped or changed: see plugins/serverPlugins.js
+    this.emit('plugins_updated')
   }
 
   onAuthFailed(data) {
